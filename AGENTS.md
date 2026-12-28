@@ -22,3 +22,9 @@ Rules:
 - Dirty graphify-out/ files are expected after incremental updates; dirty graph files are not a reason to skip Graphify. Only skip Graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
 - If graphify-out/wiki/index.md exists, use it for broad navigation.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+
+## Používání nástrojů
+
+- Pokud chybí `graphify-out/graph.json`, před prvním dotazem spusť v kořeni repozitáře `graphify extract . --code-only` a poté `graphify cluster-only .`.
+- Pokud Graphify není dostupné, upozorni na to a pokračuj cíleným hledáním ve zdrojových souborech.
+- Superpowers používej pouze při brainstormingu. Při něm použij `superpowers:brainstorming`.
