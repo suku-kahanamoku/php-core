@@ -1,0 +1,61 @@
+name: php-core
+services:
+  db:
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    restart: unless-stopped
+    mem_limit: 1536m
+    environment:
+      MYSQL_DATABASE: php_core
+      MYSQL_USER: php_core
+      MYSQL_PASSWORD_FILE: /run/secrets/db-password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/root-password
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - /opt/php-core/mysql:/var/lib/mysql
+      - /opt/php-core/secrets/mysql:/run/secrets:ro
+    healthcheck:
+      test: ["CMD", "mysql", "--defaults-extra-file=/run/secrets/root.cnf", "-Nse", "SELECT 1", "php_core"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    networks: [database]
+
+  mailpit:
+    image: axllent/mailpit@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+    restart: unless-stopped
+    mem_limit: 128m
+    networks: [database]
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/contabo/Dockerfile
+    image: php-core-api:${REVISION:?Set REVISION to the deployed commit}
+    restart: unless-stopped
+    mem_limit: 768m
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    ports:
+      - "127.0.0.1:18088:80"
+    volumes:
+      - /opt/php-core/secrets/api.env:/var/www/html/.env:ro
+      - /opt/php-core/files:/var/www/html/files
+      - /opt/php-core/temp:/var/www/html/temp
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          test "$$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Host: zoo.localhost' http://127.0.0.1/api/products)" = 401
+          && php -r 'require "bootstrap.php"; restore_exception_handler();
+          App\Modules\Database\Database::getInstance()->fetchOne("SELECT 1 FROM product LIMIT 1");'
+      interval: 30s
+      timeout: 8s
+      retries: 3
+    networks: [database, default]
+networks:
+  database:
+    internal: true
